@@ -46,11 +46,20 @@ Existing outputs are overwritten. JSON formatting may change; field values remai
 
 ```mermaid
 flowchart TD
-    A["Snapshots + repository metadata"] --> B["Extract BDD metrics"]
-    B --> C["Select repositories by coverage gain"]
-    C --> D["Calculate entry budget and repository quotas"]
-    D --> E["Rank scenarios within each repository"]
-    E --> F["Write selected snapshots and summary"]
+    A["GWT-Verified.jsonl"] --> B["Match scenario blocks and extract BDD metrics"]
+    C["analysis_results.json"] --> D["Combine repository metadata and BDD aggregates"]
+    B --> D
+    D --> E["Build repository similarity neighborhoods"]
+    E --> F["Select repositories by marginal coverage gain"]
+    F --> G{"Reachable coverage target met?"}
+    G -->|No| F
+    G -->|Yes| H["Derive the entry budget"]
+    H --> I["Allocate repository quotas"]
+    B --> J["Rank scenarios within each selected repository"]
+    I --> J
+    J --> K["Restore original input order"]
+    K --> L["GWT-Light.jsonl"]
+    K --> M["GWT-Light-Summary.json"]
 ```
 
 The generator matches each snapshot to its scenario, extracts metrics, selects repositories, and fills their quotas with scenarios that add structural coverage.
@@ -94,29 +103,29 @@ Let $U$ be the repository universe, $C$ the candidates present in the input, and
 
 $$
 \begin{aligned}
-\operatorname{Covered}(S) &= \bigcup_{r\in S}N(r) \\
-\operatorname{Reachable} &= \bigcup_{r\in C}N(r)
+\mathrm{Covered}(S) &= \bigcup_{r\in S}N(r) \\
+\mathrm{Reachable} &= \bigcup_{r\in C}N(r)
 \end{aligned}
 $$
 
 **Covered** means represented by the current selection; **Reachable** means representable using any available candidate. Vertical bars below count the repositories in a set.
 
 $$
-\operatorname{coverage}(S)=
-\frac{|\operatorname{Covered}(S)|}{|U|},
+\mathrm{coverage}(S)=
+\frac{|\mathrm{Covered}(S)|}{|U|},
 \qquad
-\operatorname{reachableCoverage}(S)=
-\frac{|\operatorname{Covered}(S)|}{|\operatorname{Reachable}|}
+\mathrm{reachableCoverage}(S)=
+\frac{|\mathrm{Covered}(S)|}{|\mathrm{Reachable}|}
 $$
 
 At each step, choose the repository that adds the most previously uncovered repositories:
 
 $$
-\operatorname{gain}(r)=
-\left|N(r)\setminus\operatorname{Covered}(S)\right|
+\mathrm{gain}(r)=
+\left|N(r)\setminus\mathrm{Covered}(S)\right|
 $$
 
-Stop when $\operatorname{reachableCoverage}(S)\geq 0.95$. With the BDD dataset universe, all repositories are reachable. In the reference run, **20 selected repositories cover 26 of 27**, or **96.30%**.
+Stop when $\mathrm{reachableCoverage}(S)\geq 0.95$. With the BDD dataset universe, all repositories are reachable. In the reference run, **20 selected repositories cover 26 of 27**, or **96.30%**.
 
 ### 3. Budget: how many snapshots to keep?
 
@@ -146,7 +155,7 @@ An optional `--max-entries` caps $B$ further. For the reference run, $T=689$, $m
 Start with one snapshot per selected repository, subject to the budget. Assign each remaining slot to the eligible repository with the highest score:
 
 $$
-\operatorname{score}_i=
+\mathrm{score}_i=
 \frac{g_i\sqrt{c_i}}{\sqrt{q_i+1}}
 $$
 
